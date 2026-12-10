@@ -141,3 +141,15 @@ is left unsigned.
 
 Updates only install over an existing copy when they are signed with the same key, so keep the
 keystore safe.
+
+### Publishing a release
+
+Releases are published by a GitHub Actions workflow on the `release` branch, so only git push
+access is needed. That branch holds no source code, only the workflow and the files for the
+current release.
+
+1. Tag the commit on `main` and push the tag, for example `v1.7`.
+2. Build the signed APK and copy it to `shake.apk` on the `release` branch.
+3. Set `VERSION` to the tag and update `NOTES.md` on the `release` branch.
+4. Replace the branch's single commit and force-push it. The workflow then creates the
+   release for that tag with `shake.apk` attached.

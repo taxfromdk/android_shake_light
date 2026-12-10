@@ -153,3 +153,7 @@ current release.
 3. Set `VERSION` to the tag and update `NOTES.md` on the `release` branch.
 4. Replace the branch's single commit and force-push it. The workflow then creates the
    release for that tag with `shakelight.apk` attached.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

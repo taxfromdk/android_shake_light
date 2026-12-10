@@ -8,7 +8,7 @@ locked.
 
 ## Install
 
-1. Download `shake.apk` from the
+1. Download `shakelight.apk` from the
    [latest release](https://github.com/taxfromdk/android_shake_light/releases/latest) on the
    phone.
 2. Open the file and allow "install unknown apps" for the app you opened it from. Play Protect
@@ -149,7 +149,7 @@ access is needed. That branch holds no source code, only the workflow and the fi
 current release.
 
 1. Tag the commit on `main` and push the tag, for example `v1.7`.
-2. Build the signed APK and copy it to `shake.apk` on the `release` branch.
+2. Build the signed APK and copy it to `shakelight.apk` on the `release` branch.
 3. Set `VERSION` to the tag and update `NOTES.md` on the `release` branch.
 4. Replace the branch's single commit and force-push it. The workflow then creates the
-   release for that tag with `shake.apk` attached.
+   release for that tag with `shakelight.apk` attached.

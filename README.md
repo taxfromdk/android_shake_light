@@ -24,7 +24,8 @@ Requires Android 10 or newer and a phone with a flashlight.
 Chop the phone twice, like a karate chop. The flashlight turns on. Do it again to turn it off.
 
 The phone vibrates once when the light turns on and twice when it turns off, so you can tell
-the state without looking.
+the state without looking. Three long pulses mean the shake was recognised but refused,
+usually because the camera is open.
 
 ## Settings
 
@@ -37,6 +38,7 @@ the state without looking.
 | Cool-off period | How long further shakes are ignored after one is recognised, 0 to 1 second. | 0.2 s |
 | Vibrate when turning on | One pulse when the light turns on. | On |
 | Vibrate when turning off | Two short pulses when the light turns off. | On |
+| Vibrate when a shake is refused | Three 200 ms pulses when the light cannot be switched. | On |
 
 ### The live graph
 
@@ -78,7 +80,9 @@ notification is hidden on the lock screen.
   low-power sensor chip that ordinary apps cannot use.
 - **Pocket triggers:** the app does not check whether the phone is in a pocket. Running with
   the phone in a pocket can toggle the light. Lower the sensitivity if this happens.
-- **Camera in use:** while the camera app is open it owns the flash, and a shake does nothing.
+- **Camera in use:** while the camera app is open it owns the flash. A shake is refused and
+  the phone gives three long pulses. Opening the camera also turns the light off, and it does
+  not come back on when the camera closes.
 
 ## How it works
 

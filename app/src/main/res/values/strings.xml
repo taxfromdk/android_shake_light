@@ -12,6 +12,8 @@
     <string name="graph_description">Graph of shake strength over the last 3 seconds</string>
     <string name="vibrate_on">Vibrate when turning on</string>
     <string name="vibrate_off">Vibrate when turning off</string>
+    <string name="vibrate_refused">Vibrate when a shake is refused</string>
+    <string name="vibrate_refused_hint">Three long pulses when the light cannot be switched, for example while the camera is open.</string>
     <string name="battery_button">Allow running in background</string>
     <string name="battery_ok">Background running is allowed.</string>
     <string name="battery_needed">Battery optimisation is on for this app. The phone may stop shake detection after a while unless you allow background running.</string>

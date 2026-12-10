@@ -57,6 +57,9 @@ class ShakeService : Service(), SensorEventListener {
     @Volatile
     private var vibrateOff = true
 
+    @Volatile
+    private var vibrateRefused = true
+
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
             if (cameraId == torchCameraId) torchOn = enabled
@@ -156,6 +159,7 @@ class ShakeService : Service(), SensorEventListener {
         detector.cooldownNanos = Prefs.cooldownMillis(prefs) * 1_000_000
         vibrateOn = prefs.getBoolean(Prefs.VIBRATE_ON, true)
         vibrateOff = prefs.getBoolean(Prefs.VIBRATE_OFF, true)
+        vibrateRefused = prefs.getBoolean(Prefs.VIBRATE_REFUSED, true)
     }
 
     private fun startListening() {
@@ -188,27 +192,23 @@ class ShakeService : Service(), SensorEventListener {
         try {
             cameraManager.setTorchMode(id, target)
             torchOn = target
-            if (if (target) vibrateOn else vibrateOff) buzz(target)
+            if (if (target) vibrateOn else vibrateOff) buzz(if (target) BUZZ_ON else BUZZ_OFF)
         } catch (e: CameraAccessException) {
             // Typically the camera app is open and owns the flash.
             Log.w(TAG, "Could not switch torch", e)
+            if (vibrateRefused) buzz(BUZZ_REFUSED)
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "Could not switch torch", e)
+            if (vibrateRefused) buzz(BUZZ_REFUSED)
         }
     }
 
-    /** One pulse for on, two for off, so the state is clear without looking. */
-    private fun buzz(on: Boolean) {
+    private fun buzz(effect: VibrationEffect) {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
             @Suppress("DEPRECATION")
             getSystemService(Vibrator::class.java)
-        }
-        val effect = if (on) {
-            VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
-        } else {
-            VibrationEffect.createWaveform(longArrayOf(0, 40, 80, 40), -1)
         }
         vibrator.vibrate(effect)
     }
@@ -259,6 +259,20 @@ class ShakeService : Service(), SensorEventListener {
         private const val OLD_CHANNEL_ID = "shake"
         private const val CHANNEL_ID = "shake_hidden"
         private const val NOTIFICATION_ID = 1
+
+        // Distinct patterns so the outcome is clear without looking.
+        /** One pulse: the light turned on. */
+        private val BUZZ_ON: VibrationEffect =
+            VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
+
+        /** Two short pulses: the light turned off. */
+        private val BUZZ_OFF: VibrationEffect =
+            VibrationEffect.createWaveform(longArrayOf(0, 40, 80, 40), -1)
+
+        /** Three 200 ms pulses, 200 ms apart: the shake was refused, e.g. the camera is open. */
+        private val BUZZ_REFUSED: VibrationEffect =
+            VibrationEffect.createWaveform(longArrayOf(0, 200, 200, 200, 200, 200), -1)
+
         const val ACTION_STOP = "io.github.taxfromdk.shakelight.STOP"
 
         /** Starts or stops the service to match the saved setting. */

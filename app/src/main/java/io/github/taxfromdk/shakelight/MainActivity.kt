@@ -93,6 +93,7 @@ class MainActivity : Activity(), SensorEventListener {
         for ((id, key) in listOf(
             R.id.vibrate_on to Prefs.VIBRATE_ON,
             R.id.vibrate_off to Prefs.VIBRATE_OFF,
+            R.id.vibrate_refused to Prefs.VIBRATE_REFUSED,
         )) {
             findViewById<Switch>(id).apply {
                 isChecked = prefs.getBoolean(key, true)

@@ -108,6 +108,20 @@
             android:text="@string/vibrate_off"
             android:textSize="18sp" />
 
+        <Switch
+            android:id="@+id/vibrate_refused"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/vibrate_refused"
+            android:textSize="18sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/vibrate_refused_hint"
+            android:textColor="?android:attr/textColorSecondary" />
+
         <TextView
             android:id="@+id/battery_status"
             android:layout_width="match_parent"

@@ -9,6 +9,7 @@ object Prefs {
     const val SENSITIVITY = "sensitivity"
     const val VIBRATE_ON = "vibrate"
     const val VIBRATE_OFF = "vibrate_off"
+    const val VIBRATE_REFUSED = "vibrate_refused"
 
     /** Slider position 0 (hard shake needed) to 9 (light shake is enough). */
     const val SENSITIVITY_MAX = 9

@@ -1,0 +1,33 @@
+# Publishes the APK on this branch as a GitHub release.
+#
+# This branch holds no source code. Each release replaces its single commit with:
+#   shakelight.apk  the signed APK, built locally (the signing key never leaves that machine)
+#   VERSION         the existing tag to release, e.g. v1.6
+#   NOTES.md        the release notes
+name: Release
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish release
+        run: |
+          tag="$(cat VERSION)"
+          # Recreate the release so that it always matches this branch exactly.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release delete "$tag" --yes
+          fi
+          gh release create "$tag" shakelight.apk \
+            --title "Shake Light ${tag#v}" \
+            --notes-file NOTES.md \
+            --verify-tag

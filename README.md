@@ -70,8 +70,11 @@ always enough.
 The app starts by itself after a reboot, also before the phone has been unlocked for the first
 time. On OnePlus this needs auto-launch to be allowed.
 
-To stop the app, turn off the switch in the app or tap **Turn off** on its notification. The
-notification is hidden on the lock screen.
+To stop the app, turn off the switch in the app.
+
+On Android 13 and newer the app shows no notification. On Android 10 to 12 the system requires
+one while the app runs; it is hidden on the lock screen, and you can remove it by long-pressing
+it and turning it off.
 
 ## Limitations
 
@@ -104,7 +107,6 @@ notification is hidden on the lock screen.
 | Permission | Why |
 | --- | --- |
 | Foreground service (special use) | Keeps shake detection running in the background. |
-| Notifications | Shows the required "running" notification. |
 | Wake lock | Keeps the accelerometer reporting while the screen is off. |
 | Vibrate | Feedback when the light toggles. |
 | Run at startup | Restarts detection after a reboot. |

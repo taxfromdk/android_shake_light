@@ -1,17 +1,14 @@
 package io.github.taxfromdk.shakelight
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -59,7 +56,6 @@ class MainActivity : Activity(), SensorEventListener {
 
         enable.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(Prefs.ENABLED, checked).apply()
-            if (checked) askForNotifications()
             ShakeService.sync(this)
         }
 
@@ -162,14 +158,5 @@ class MainActivity : Activity(), SensorEventListener {
                 Uri.parse("package:$packageName"),
             ),
         )
-    }
-
-    private fun askForNotifications() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
-        }
     }
 }

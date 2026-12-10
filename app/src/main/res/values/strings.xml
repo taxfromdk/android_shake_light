@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shake Light</string>
+    <string name="enable">Shake to toggle flashlight</string>
+    <string name="enable_hint">Chop the phone twice, like a karate chop. Works with the screen off and the phone locked.</string>
+    <string name="sensitivity">Sensitivity</string>
+    <string name="sensitivity_low">Hard shake</string>
+    <string name="sensitivity_high">Light shake</string>
+    <string name="cooldown">Cool-off period: %1$.2f s</string>
+    <string name="cooldown_hint">After a shake is recognised, further shakes are ignored for this long.</string>
+    <string name="graph_hint">Live shake strength, last 3 seconds. Each chop must peak above the dashed line. A solid bar marks a recognised shake and the shaded band after it is the cool-off period.</string>
+    <string name="graph_description">Graph of shake strength over the last 3 seconds</string>
+    <string name="vibrate_on">Vibrate when turning on</string>
+    <string name="vibrate_off">Vibrate when turning off</string>
+    <string name="battery_button">Allow running in background</string>
+    <string name="battery_ok">Background running is allowed.</string>
+    <string name="battery_needed">Battery optimisation is on for this app. The phone may stop shake detection after a while unless you allow background running.</string>
+    <string name="no_flash">This phone has no flashlight.</string>
+    <string name="channel_name">Shake detection</string>
+    <string name="notification_title">Shake to toggle flashlight is on</string>
+    <string name="notification_stop">Turn off</string>
+</resources>

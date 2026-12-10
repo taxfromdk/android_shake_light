@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tilted flashlight with cartoon shake lines on both sides. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:rotation="30"
+        android:translateX="54"
+        android:translateY="54">
+        <!-- Lens -->
+        <path
+            android:fillColor="#FFD54A"
+            android:pathData="M-9,-24h18a2,2 0,0 1,2 2v3a2,2 0,0 1,-2 2h-18a2,2 0,0 1,-2 -2v-3a2,2 0,0 1,2 -2z" />
+        <!-- Head and body -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M-11,-15h22l-5,10v27a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-27z" />
+        <!-- Switch -->
+        <path
+            android:fillColor="#1F2933"
+            android:pathData="M0,1a2,2 0,0 1,2 2v4a2,2 0,0 1,-4 0v-4a2,2 0,0 1,2 -2z" />
+        <!-- Shake lines -->
+        <path
+            android:pathData="M-15,-4Q-19,5 -15,14M-22,-8Q-28,5 -22,18M15,-4Q19,5 15,14M22,-8Q28,5 22,18"
+            android:strokeColor="#FFD54A"
+            android:strokeLineCap="round"
+            android:strokeWidth="3" />
+    </group>
+</vector>

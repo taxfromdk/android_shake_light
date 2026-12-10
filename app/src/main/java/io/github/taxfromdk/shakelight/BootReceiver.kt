@@ -16,8 +16,10 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
-            ->
+            -> {
                 ShakeService.sync(context)
+                Updater.schedule(context)
+            }
         }
     }
 }

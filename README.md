@@ -39,6 +39,8 @@ usually because the camera is open.
 | Vibrate when turning on | One pulse when the light turns on. | On |
 | Vibrate when turning off | Two short pulses when the light turns off. | On |
 | Vibrate when a shake is refused | Three 200 ms pulses when the light cannot be switched. | On |
+| Save battery while lying still | Pauses detection when the phone lies still with the screen off. Only shown on phones with a pick-up sensor. | On |
+| Update automatically | Checks GitHub once a day and installs new versions. | On |
 
 ### The live graph
 
@@ -57,6 +59,21 @@ normally would and move the slider until the peaks clear the line comfortably.
 
 With a short cool-off, one long shake can count as two and turn the light on and straight off
 again. If that happens, shake more briefly or raise the cool-off.
+
+## Updates
+
+The app updates itself from this repository's releases; no app store is involved.
+
+- With **Update automatically** on, the app checks GitHub once a day.
+- The **first** update needs you to open the app, tap **Install version …** and confirm. Android
+  requires this once. It may also ask you to allow Shake Light to install apps.
+- After that, updates install by themselves in the background on Android 12 and newer. If
+  Android still wants a confirmation, the app waits and offers the update on its settings
+  screen.
+- **Check for updates** checks immediately.
+
+Android only accepts an update signed with the same key as the installed app, so nobody else
+can push an update to your phone.
 
 ## Keeping it running
 
@@ -81,6 +98,10 @@ it and turning it off.
 - **Battery:** the app keeps the processor awake while the screen is off so it can read the
   accelerometer. This costs standby battery. Motorola avoids the cost with a dedicated
   low-power sensor chip that ordinary apps cannot use.
+- **Saving battery:** on phones with a pick-up sensor the app lets the phone sleep after it has
+  been lying still for 20 seconds with the screen off, and resumes when the phone is picked
+  up. A phone that keeps moving, for example in a pocket on a walk, stays awake. Phones
+  without a pick-up sensor always stay awake.
 - **Pocket triggers:** the app does not check whether the phone is in a pocket. Running with
   the phone in a pocket can toggle the light. Lower the sensitivity if this happens.
 - **Camera in use:** while the camera app is open it owns the flash. A shake is refused and
@@ -98,7 +119,11 @@ it and turning it off.
 - The flashlight is switched with `CameraManager.setTorchMode`, which needs no camera
   permission. The app follows the real flashlight state, so it stays in step with the quick
   settings tile.
+- While the phone lies still, the service drops the wake lock and the accelerometer and waits
+  for a wake-up sensor: the pick-up sensor, backed up by Android's slower motion sensors.
 - `BootReceiver` restarts the service after a reboot or an app update.
+- `Updater` reads the newest version from where `releases/latest` redirects to, downloads
+  `shakelight.apk` from that release and hands it to Android's package installer.
 - `ShakeGraphView` draws the live graph. The settings screen runs its own copy of the detector
   to feed it.
 
@@ -111,8 +136,11 @@ it and turning it off.
 | Vibrate | Feedback when the light toggles. |
 | Run at startup | Restarts detection after a reboot. |
 | Ignore battery optimisations | Lets the app ask for the background exemption. |
+| Internet, network state | Checks GitHub for a new version and downloads it. |
+| Install packages, update without user action | Installs the downloaded update. |
 
-The app has no internet permission and collects no data.
+The app collects no data. Its only network traffic is the update check and download from
+GitHub, and turning off **Update automatically** stops the daily check.
 
 ## Build
 

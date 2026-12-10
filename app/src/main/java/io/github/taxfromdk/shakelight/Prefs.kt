@@ -10,6 +10,11 @@ object Prefs {
     const val VIBRATE_ON = "vibrate"
     const val VIBRATE_OFF = "vibrate_off"
     const val VIBRATE_REFUSED = "vibrate_refused"
+    const val SLEEP_WHEN_STILL = "sleep_when_still"
+    const val AUTO_UPDATE = "auto_update"
+
+    /** Version string of a newer release found by the last check, absent when up to date. */
+    const val UPDATE_AVAILABLE = "update_available"
 
     /** Slider position 0 (hard shake needed) to 9 (light shake is enough). */
     const val SENSITIVITY_MAX = 9

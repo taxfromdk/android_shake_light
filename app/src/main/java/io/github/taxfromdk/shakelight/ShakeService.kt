@@ -16,6 +16,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.TriggerEvent
+import android.hardware.TriggerEventListener
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -24,6 +26,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -35,6 +38,14 @@ import android.util.Log
  * Being a foreground service keeps sensor delivery alive in the background. While the screen
  * is off a partial wake lock keeps the CPU awake, otherwise the accelerometer stops reporting
  * as soon as the phone goes to sleep.
+ *
+ * Keeping the CPU awake is what costs battery. So when the screen is off and the phone has
+ * been lying still for a while, the service "dozes": it drops the wake lock and the
+ * accelerometer and waits for a low-power wake-up sensor to report that the phone was picked
+ * up or moved. This is only done on phones that have a pick-up sensor, since the generic
+ * motion sensors take several seconds to react.
+ *
+ * All state below is touched on the sensor thread only, unless marked volatile.
  */
 class ShakeService : Service(), SensorEventListener {
 
@@ -60,6 +71,38 @@ class ShakeService : Service(), SensorEventListener {
     @Volatile
     private var vibrateRefused = true
 
+    @Volatile
+    private var sleepWhenStill = true
+
+    private var screenOff = false
+    private var dozing = false
+    private var dozeStartedMillis = 0L
+    private var motionClockRunning = false
+    private var lastMotionNanos = 0L
+
+    /** Fast wake-up sensor that reports the phone being picked up, if the phone has one. */
+    private var pickupSensor: Sensor? = null
+
+    /** Slower one-shot wake-up sensors, armed as well in case the pick-up sensor misses. */
+    private var motionTriggers: List<Sensor> = emptyList()
+
+    private val pickupListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            // Sensors that report on change send their current state when registered.
+            if (SystemClock.elapsedRealtime() - dozeStartedMillis < PICKUP_SETTLE_MILLIS) return
+            leaveDoze("picked up")
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    private val motionTriggerListener = object : TriggerEventListener() {
+        override fun onTrigger(event: TriggerEvent) {
+            val name = event.sensor.name
+            sensorHandler.post { leaveDoze(name) }
+        }
+    }
+
     private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
             if (cameraId == torchCameraId) torchOn = enabled
@@ -70,12 +113,12 @@ class ShakeService : Service(), SensorEventListener {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    // Taken here, not on the sensor thread, so the phone cannot fall asleep
+                    // in between.
                     holdWakeLock(true)
-                    // Some phones drop sensor listeners when the screen turns off.
-                    stopListening()
-                    startListening()
+                    sensorHandler.post { onScreenChanged(off = true) }
                 }
-                Intent.ACTION_SCREEN_ON -> holdWakeLock(false)
+                Intent.ACTION_SCREEN_ON -> sensorHandler.post { onScreenChanged(off = false) }
             }
         }
     }
@@ -109,8 +152,19 @@ class ShakeService : Service(), SensorEventListener {
         // Screen on/off are protected system broadcasts, so no export flag is needed.
         registerReceiver(screenReceiver, filter)
 
-        startListening()
-        holdWakeLock(!power.isInteractive)
+        pickupSensor = findPickupSensor(sensorManager)
+        motionTriggers = listOfNotNull(
+            sensorManager.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION),
+            sensorManager.getDefaultSensor(Sensor.TYPE_MOTION_DETECT),
+        ).filter { it.isWakeUpSensor && it.reportingMode == Sensor.REPORTING_MODE_ONE_SHOT }
+        Log.i(TAG, "Pick-up sensor: ${pickupSensor?.name ?: "none, will not doze"}")
+
+        val off = !power.isInteractive
+        holdWakeLock(off)
+        sensorHandler.post {
+            screenOff = off
+            startListening()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -139,6 +193,7 @@ class ShakeService : Service(), SensorEventListener {
         unregisterReceiver(screenReceiver)
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         stopListening()
+        disarmWakeSensors()
         cameraManager.unregisterTorchCallback(torchCallback)
         sensorThread.quitSafely()
         holdWakeLock(false)
@@ -150,6 +205,77 @@ class ShakeService : Service(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent) {
         val v = event.values
         if (detector.onSample(event.timestamp, v[0], v[1], v[2])) toggleTorch()
+        dozeIfStill(event.timestamp)
+    }
+
+    private fun onScreenChanged(off: Boolean) {
+        screenOff = off
+        if (off) {
+            motionClockRunning = false
+            if (!dozing) {
+                // Some phones drop sensor listeners when the screen turns off.
+                stopListening()
+                startListening()
+            }
+        } else {
+            leaveDoze("screen on")
+            holdWakeLock(false)
+        }
+    }
+
+    /** Starts dozing once the screen is off and the phone has not moved for a while. */
+    private fun dozeIfStill(timestampNanos: Long) {
+        if (!screenOff || !sleepWhenStill || pickupSensor == null) {
+            motionClockRunning = false
+            return
+        }
+        if (!motionClockRunning || detector.lastMagnitude > STILL_LIMIT) {
+            motionClockRunning = true
+            lastMotionNanos = timestampNanos
+        } else if (timestampNanos - lastMotionNanos > STILL_NANOS) {
+            enterDoze()
+        }
+    }
+
+    private fun enterDoze() {
+        val pickup = pickupSensor ?: return
+        dozing = true
+        dozeStartedMillis = SystemClock.elapsedRealtime()
+        if (pickup.reportingMode == Sensor.REPORTING_MODE_ONE_SHOT) {
+            sensorManager.requestTriggerSensor(motionTriggerListener, pickup)
+        } else {
+            sensorManager.registerListener(
+                pickupListener,
+                pickup,
+                SensorManager.SENSOR_DELAY_NORMAL,
+                sensorHandler,
+            )
+        }
+        for (sensor in motionTriggers) {
+            sensorManager.requestTriggerSensor(motionTriggerListener, sensor)
+        }
+        stopListening()
+        holdWakeLock(false)
+        Log.i(TAG, "Dozing: phone is still")
+    }
+
+    private fun leaveDoze(reason: String) {
+        if (!dozing) return
+        // Wake-up sensors keep the phone awake just long enough to get here.
+        holdWakeLock(screenOff)
+        disarmWakeSensors()
+        dozing = false
+        motionClockRunning = false
+        startListening()
+        Log.i(TAG, "Awake: $reason")
+    }
+
+    private fun disarmWakeSensors() {
+        sensorManager.unregisterListener(pickupListener)
+        pickupSensor?.let { sensorManager.cancelTriggerSensor(motionTriggerListener, it) }
+        for (sensor in motionTriggers) {
+            sensorManager.cancelTriggerSensor(motionTriggerListener, sensor)
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -160,6 +286,10 @@ class ShakeService : Service(), SensorEventListener {
         vibrateOn = prefs.getBoolean(Prefs.VIBRATE_ON, true)
         vibrateOff = prefs.getBoolean(Prefs.VIBRATE_OFF, true)
         vibrateRefused = prefs.getBoolean(Prefs.VIBRATE_REFUSED, true)
+        sleepWhenStill = prefs.getBoolean(Prefs.SLEEP_WHEN_STILL, true)
+        if (!sleepWhenStill && ::sensorHandler.isInitialized) {
+            sensorHandler.post { leaveDoze("setting turned off") }
+        }
     }
 
     private fun startListening() {
@@ -272,6 +402,30 @@ class ShakeService : Service(), SensorEventListener {
         /** Three 200 ms pulses, 200 ms apart: the shake was refused, e.g. the camera is open. */
         private val BUZZ_REFUSED: VibrationEffect =
             VibrationEffect.createWaveform(longArrayOf(0, 200, 200, 200, 200, 200), -1)
+
+        /** Movement below this (m/s², gravity removed) counts as lying still. */
+        private const val STILL_LIMIT = 0.8f
+
+        /** How long the phone must lie still with the screen off before dozing. */
+        private const val STILL_NANOS = 20_000_000_000L
+        private const val PICKUP_SETTLE_MILLIS = 500L
+
+        /** Sensor.TYPE_PICK_UP_GESTURE, which is not in the public SDK. */
+        private const val TYPE_PICK_UP_GESTURE = 25
+
+        /**
+         * A wake-up sensor that fires when the phone is picked up. Android has a standard type
+         * for it, but several makers (OnePlus among them) expose their own instead, so the
+         * name is checked as well.
+         */
+        fun findPickupSensor(manager: SensorManager): Sensor? =
+            manager.getSensorList(Sensor.TYPE_ALL).firstOrNull { sensor ->
+                val label = "${sensor.stringType} ${sensor.name}".lowercase()
+                sensor.isWakeUpSensor && (
+                    sensor.type == TYPE_PICK_UP_GESTURE ||
+                        "pickup" in label || "pick_up" in label || "pick up" in label
+                    )
+            }
 
         const val ACTION_STOP = "io.github.taxfromdk.shakelight.STOP"
 

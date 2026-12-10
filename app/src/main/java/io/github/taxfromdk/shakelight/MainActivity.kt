@@ -17,6 +17,7 @@ import android.widget.Button
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import java.io.IOException
 
 class MainActivity : Activity(), SensorEventListener {
 
@@ -27,6 +28,8 @@ class MainActivity : Activity(), SensorEventListener {
 
     private lateinit var cooldownLabel: TextView
     private lateinit var enable: Switch
+    private lateinit var versionStatus: TextView
+    private lateinit var updateButton: Button
     private lateinit var batteryStatus: TextView
     private lateinit var batteryButton: Button
 
@@ -90,6 +93,7 @@ class MainActivity : Activity(), SensorEventListener {
             R.id.vibrate_on to Prefs.VIBRATE_ON,
             R.id.vibrate_off to Prefs.VIBRATE_OFF,
             R.id.vibrate_refused to Prefs.VIBRATE_REFUSED,
+            R.id.sleep_when_still to Prefs.SLEEP_WHEN_STILL,
         )) {
             findViewById<Switch>(id).apply {
                 isChecked = prefs.getBoolean(key, true)
@@ -99,7 +103,81 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
 
+        // Only offered on phones with a pick-up sensor; without one the app never dozes.
+        if (ShakeService.findPickupSensor(sensorManager) == null) {
+            findViewById<View>(R.id.sleep_when_still).visibility = View.GONE
+            findViewById<View>(R.id.sleep_when_still_hint).visibility = View.GONE
+        }
+
         batteryButton.setOnClickListener { askForBatteryExemption() }
+
+        versionStatus = findViewById(R.id.version_status)
+        updateButton = findViewById(R.id.update_button)
+        findViewById<Switch>(R.id.auto_update).apply {
+            isChecked = prefs.getBoolean(Prefs.AUTO_UPDATE, true)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(Prefs.AUTO_UPDATE, checked).apply()
+                Updater.schedule(this@MainActivity)
+            }
+        }
+        Updater.schedule(this)
+    }
+
+    /** Shows the installed version and, if the last check found one, the newer version. */
+    private fun showVersion() {
+        val installed = Updater.installedVersion(this)
+        val available = Prefs.of(this).getString(Prefs.UPDATE_AVAILABLE, null)
+            ?.takeIf { Updater.isNewer(it, installed) }
+        updateButton.isEnabled = true
+        if (available == null) {
+            versionStatus.text = getString(R.string.version_current, installed)
+            updateButton.setText(R.string.update_check)
+            updateButton.setOnClickListener { checkForUpdate() }
+        } else {
+            versionStatus.text = getString(R.string.version_available, installed, available)
+            updateButton.text = getString(R.string.update_install, available)
+            updateButton.setOnClickListener { installUpdate(available) }
+        }
+    }
+
+    private fun checkForUpdate() {
+        val installed = Updater.installedVersion(this)
+        updateButton.isEnabled = false
+        versionStatus.setText(R.string.version_checking)
+        Updater.worker.execute {
+            val result = try {
+                Result.success(Updater.check(this))
+            } catch (e: IOException) {
+                Result.failure(e)
+            }
+            runOnUiThread {
+                showVersion()
+                if (result.isFailure) {
+                    versionStatus.text = getString(R.string.version_failed, installed)
+                } else if (result.getOrNull() == null) {
+                    versionStatus.text = getString(R.string.version_up_to_date, installed)
+                }
+            }
+        }
+    }
+
+    private fun installUpdate(version: String) {
+        val installed = Updater.installedVersion(this)
+        updateButton.isEnabled = false
+        versionStatus.text = getString(R.string.version_downloading, version)
+        Updater.worker.execute {
+            val failed = try {
+                // Android shows its confirmation screen next, or installs straight away.
+                Updater.install(this, version, silentOnly = false)
+                false
+            } catch (e: IOException) {
+                true
+            }
+            runOnUiThread {
+                showVersion()
+                if (failed) versionStatus.text = getString(R.string.version_failed, installed)
+            }
+        }
     }
 
     override fun onResume() {
@@ -111,6 +189,7 @@ class MainActivity : Activity(), SensorEventListener {
             showBatteryState()
         }
 
+        showVersion()
         preview.reset()
         graph.clear()
         sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
